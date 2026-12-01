@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meal sheet counter</title>
+<meta name="theme-color" content="#0B6E6E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F5F7F8;--surface:#fff;--ink:#0F1B2D;--mute:#5B6776;--line:#D5DBE1;--accent:#0B6E6E;--accent-ink:#fff;--warn-bg:#FFF1D6;--warn:#8A5300;--ok:#1F7A4D;--err:#B3261E;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E141B;--surface:#151D26;--ink:#E8EDF2;--mute:#98A4B3;--line:#2A3643;--accent:#4FC3B8;--accent-ink:#06201D;--warn-bg:#3A2C0E;--warn:#F2C063;--ok:#6CCB95;--err:#FF8A80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E141B;--surface:#151D26;--ink:#E8EDF2;--mute:#98A4B3;--line:#2A3643;--accent:#4FC3B8;--accent-ink:#06201D;--warn-bg:#3A2C0E;--warn:#F2C063;--ok:#6CCB95;--err:#FF8A80;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;font-weight:600;margin:0 0 4px}
+.sub,.mute{color:var(--mute)}
+.sub{margin:0 0 20px;max-width:60ch}
+.total{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.big{font-size:64px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.total .txt{flex:1;min-width:180px}
+button,.btn{font:inherit;font-weight:500;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:6px;cursor:pointer;display:inline-block}
+button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.danger{color:var(--err)}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.upload{margin:8px 0 24px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-weight:500}
+input[type=date],input[type=text],select,input.count{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);width:100%}
+.upload h2{font-size:28px;line-height:1.2;font-weight:700;margin:0 0 12px;letter-spacing:-.01em}.drop{border:3px dashed var(--accent);border-radius:12px;padding:36px 16px;text-align:center;background:var(--surface);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent)}.drop .lead{font-size:22px;font-weight:700;line-height:1.3;margin:0 0 6px}.drop .lead2{font-size:15px;color:var(--mute);margin:0 0 20px}.drop .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.drop .btn{font-size:18px;font-weight:700;padding:14px 28px;border-radius:8px}
+.drop.over{border-color:var(--accent)}
+.drop.off{opacity:.55;pointer-events:none}
+.drop p{margin:0 0 12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#status{min-height:1.5em;margin:10px 0 0}
+#status.err{color:var(--err)}
+#tasks{list-style:none;margin:6px 0 0;padding:0;color:var(--mute)}
+#tasks li.err{color:var(--err)}
+.day{display:flex;justify-content:space-between;align-items:baseline;margin:28px 0 0;padding-bottom:6px;border-bottom:1px solid var(--ink);font-size:16px;font-weight:600}
+.day span{font-variant-numeric:tabular-nums}
+.row{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.thumb{width:84px;height:84px;border:1px solid var(--line);border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--surface);color:var(--mute);font-weight:600}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.info b{font-weight:600}
+.chip{display:inline-block;margin:4px 0;padding:2px 8px;border-radius:99px;font-size:13px;background:var(--warn-bg);color:var(--warn)}
+.chip.ok{background:transparent;color:var(--ok);padding-left:0;font-weight:500}
+.note{font-size:13px;color:var(--mute);margin:2px 0 0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acts button,.acts a{padding:4px 10px;font-size:13px}
+.acts a{border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none}
+.cnt{text-align:right}
+input.count{font-size:28px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;padding:4px 8px}
+.cnt small{display:block;color:var(--mute);margin-top:2px}
+.empty{padding:32px 0;color:var(--mute)}
+footer{margin-top:24px;color:var(--mute);font-size:13px}
+@media (max-width:520px){.row{grid-template-columns:64px 1fr}.thumb{width:64px;height:64px}.cnt{grid-column:1 / -1;display:flex;align-items:center;gap:10px;justify-content:flex-end}.cnt input{width:110px}.big{font-size:52px}}
+.tw{overflow-x:auto;margin:10px 0 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600;border-bottom:1px solid var(--ink)}
+tfoot td,tfoot th{font-weight:600;border-top:1px solid var(--ink);border-bottom:0}
+#sum h2{font-size:16px;font-weight:600;margin:26px 0 0}
+.stats{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0}
+.stats div{display:flex;flex-direction:column;min-width:54px}
+.stats b{font-size:22px;font-weight:600}
+.stats span{font-size:12px;color:var(--mute)}
+details{margin-top:6px}
+summary{cursor:pointer;color:var(--mute)}
+td button.mk{padding:0 8px;border:0;background:transparent;font-weight:600;color:var(--ok);cursor:pointer}
+td button.mk.no{color:var(--mute);font-weight:400}
+.wp{display:flex;align-items:center;gap:8px;margin:6px 0}
+.wp input{width:90px}
+#gate{margin:0 0 24px;padding:20px;border:3px solid var(--accent);border-radius:12px;background:var(--surface)}
+#gate h2{margin:0 0 6px;font-size:22px;font-weight:700}
+#gate form{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+#gate input{flex:1;min-width:200px;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#gateErr{color:var(--err);margin:8px 0 0}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>Meal sheet counter</h1>
+  <p class="sub">Claude reads every page, counts who signed at Breakfast, Lunch, Dinner and Dinner 2, counts the persons and companies, picks up the operation water packs, and saves each page here.</p>
+
+  <section id="gate" hidden>
+    <h2>Enter the access code</h2>
+    <div class="mute">Ask the person who set this up for the code. It is remembered on this device.</div>
+    <form id="gateForm"><input id="gateCode" type="password" autocomplete="current-password" aria-label="Access code" required><button class="primary" type="submit">Open</button></form>
+    <p id="gateErr" role="alert"></p>
+  </section>
+
+  <section class="upload">
+    <h2>Upload meal sheet scans, photos or a multi-page PDF</h2>
+    <div class="drop off" id="drop">
+      <p class="lead">Drop your files here</p>
+      <p class="lead2">Or pick them from your device. Dates and companies are read from the sheets, so there is nothing to fill in.</p>
+      <div class="btns">
+        <label class="btn primary">Choose files<input class="sr" type="file" id="pick" accept="image/*,application/pdf" multiple></label>
+        <label class="btn">Take photo<input class="sr" type="file" id="snap" accept="image/*" capture="environment"></label>
+      </div>
+    </div>
+    <p id="status" role="status">Connecting…</p>
+    <ul id="tasks"></ul>
+  </section>
+
+  <section class="total" aria-live="polite">
+    <div class="big" id="grand">0</div>
+    <div class="txt"><div id="grandLabel">signed sections across 0 sheets</div><div id="checkNote" class="mute"></div></div>
+    <button id="csv" type="button">Export summary</button><button id="csv2" type="button">Export names</button>
+  </section>
+
+  
+
+  <section id="sum"></section>
+  <section id="list"></section>
+  <footer id="usage"></footer>
+</main>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const h=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a)){if(n==='text')e.textContent=v;else if(n.startsWith('on'))e.addEventListener(n.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(n,v)}for(const c of k.flat())if(c!=null)e.append(c);return e};
+const COLS=[['b','Breakfast'],['l','Lunch'],['d','Dinner 1 (general)'],['d2','Dinner 2 (night shift)']];
+const PW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let db=null,assets=null,sample=null,dl=null,uid='guest',docs=[],trk={},lim=null,pending=null;const opened=new Set();
+
+const PROMPT=`You are reading one page of a photographed or scanned meal sign-in sheet, or an "Operation Water" sheet.
+Reply with JSON only, no markdown, in exactly this shape:
+{"kind": "meal" | "water" | "other", "date": "YYYY-MM-DD", "rows": [{"name": "", "company": "", "b": true, "l": true, "d": true, "d2": false}], "packs": <number or null>, "note": "<one short sentence about anything uncertain>"}
+For kind "meal": the header gives the date as DD/MM/YYYY. List one row per person, in order, copying the name and company as printed or handwritten. A ditto mark or tick in the company cell means the same company as the row above. b, l, d and d2 are the Breakfast, Lunch, Dinner and Dinner 2 columns (a column headed Dinner 1 is the Dinner column). Each is true only if that cell holds a signature, initials, a tick or another deliberate mark, and false for a blank cell, a dash or a line. Leave out rows that are blank, struck through, crossed out, or have no mark in any of the four columns.
+For kind "water": the page is headed Operation Water. Set packs to the number written under No. of packs and leave rows empty.
+For any other page use kind "other" and leave rows empty.`;
+
+const plural=(n,a,b)=>n+' '+(n===1?a:b);
+const key=c=>String(c||'').trim().toUpperCase().replace(/\s+/g,' ');
+const nice=s=>s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+const dshort=d=>{const t=new Date(d+'T12:00:00');return isNaN(t)?'No date':t.toLocaleDateString(undefined,{day:'numeric',month:'short'})};
+const dlong=d=>{const t=new Date(d+'T12:00:00');return isNaN(t)?'No date':t.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric'})};
+function setStatus(t,err){const s=$('#status');s.textContent=t;s.className=err?'err':''}
+function setReady(){
+  const ok=!!(db&&assets),ai=!!(sample&&lim&&lim.images);
+  $('#drop').classList.toggle('off',!ok);
+  setStatus(ok?(ai?'Ready. Every page is read automatically after upload.':'Ready, but automatic reading is not available in this view.'):'Saving needs a signed-in viewer with upload access. Ask the page owner to share it with contributor access.',!ok||!ai);
+}
+
+async function jpeg(src,w,hh){
+  const max=(lim&&lim.images&&lim.images.maxInputBytes)||4e6;let side=2200,q=.85;
+  for(let i=0;i<5;i++){
+    const sc=Math.min(1,side/Math.max(w,hh)),c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(hh*sc);
+    c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));
+    if(b&&b.size<=max)return b;side*=.8;q-=.06;
+  }
+  throw new Error('The page image is too large to read.');
+}
+
+async function addPage(blob,label,n){
+  const b64=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.onerror=no;f.readAsDataURL(blob)});
+  await call('POST','/api/sheets',{image:b64,fileName:label,pageNo:n});
+  await refresh();
+}
+
+async function run(file){
+  const li=h('li',{text:file.name+': preparing…'});$('#tasks').append(li);
+  try{
+    if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){
+      if(!window.pdfjsLib)throw new Error('The PDF reader did not load. Export the pages as photos and upload those.');
+      pdfjsLib.GlobalWorkerOptions.workerSrc=PW;
+      const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+      for(let i=1;i<=pdf.numPages;i++){
+        li.textContent=file.name+': reading page '+i+' of '+pdf.numPages+'…';
+        const p=await pdf.getPage(i),v=p.getViewport({scale:2.4}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;
+        await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
+        await addPage(await jpeg(c,c.width,c.height),file.name+' (page '+i+')',i);
+      }
+      li.textContent=file.name+': all '+plural(pdf.numPages,'page','pages')+' added.';
+    }else{
+      const b=await createImageBitmap(file);li.textContent=file.name+': reading…';
+      await addPage(await jpeg(b,b.width,b.height),file.name,1);li.textContent=file.name+': added.';
+    }
+    setTimeout(()=>li.remove(),6000);refreshUsage();
+  }catch(e){li.className='err';li.textContent=file.name+': stopped. '+(e.message||e.code||'Unknown error')}
+}
+async function handleFiles(files){
+  if(!db||!assets)return;
+  setStatus('Working. Keep this page open until every page is read.');
+  for(const f of files)await run(f);
+  setReady();
+}
+['pick','snap'].forEach(id=>$('#'+id).addEventListener('change',e=>{const f=Array.from(e.target.files);e.target.value='';handleFiles(f)}));
+const drop=$('#drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');handleFiles(Array.from(e.dataTransfer.files).filter(f=>/^image\/|pdf$/.test(f.type)))});
+
+const meals=()=>docs.filter(d=>d.kind==='meal');
+function agg(list){
+  const o={persons:0,b:0,l:0,d:0,d2:0,cos:new Set()};
+  list.forEach(s=>(s.rows||[]).forEach(r=>{
+    if(!COLS.some(([k])=>r[k]))return;
+    o.persons++;COLS.forEach(([k])=>{if(r[k])o[k]++});if(key(r.company))o.cos.add(key(r.company));
+  }));
+  return o;
+}
+const tr=(c,t='td')=>h('tr',{},...c.map((x,i)=>h(i===0&&t==='td'?'th':t,{text:String(x)})));
+const tbl=(head,rows,foot)=>h('div',{class:'tw'},h('table',{},h('thead',{},tr(head,'th')),h('tbody',{},...rows.map(r=>tr(r))),foot?h('tfoot',{},tr(foot)):null));
+const waterOf=d=>docs.filter(x=>x.kind==='water'&&(x.date||'')===d).reduce((s,x)=>s+(Number(x.packs)||0),0);
+function dayTable(){
+  const ms=meals(),days=[...new Set(ms.map(s=>s.date||''))].sort(),all=agg(ms);
+  const rows=days.map(d=>{const a=agg(ms.filter(s=>(s.date||'')===d)),w=waterOf(d);return [d?dshort(d):'No date',a.persons,a.cos.size,a.b,a.l,a.d,a.d2,w||'-']});
+  const wt=docs.filter(x=>x.kind==='water').reduce((s,x)=>s+(Number(x.packs)||0),0);
+  return {rows,foot:['Total',all.persons,all.cos.size,all.b,all.l,all.d,all.d2,wt||'-'],days,all,wt};
+}
+function coTable(days){
+  const m=new Map();
+  meals().forEach(s=>(s.rows||[]).forEach(r=>{
+    if(!COLS.some(([k])=>r[k])||!key(r.company))return;
+    const c=key(r.company);if(!m.has(c))m.set(c,{});const o=m.get(c),d=s.date||'';o[d]=(o[d]||0)+1;
+  }));
+  const tot=o=>Object.values(o).reduce((a,b)=>a+b,0);
+  const rows=[...m.entries()].sort((a,b)=>tot(b[1])-tot(a[1])).map(([c,o])=>[nice(c),...days.map(d=>o[d]||'-'),tot(o)]);
+  const foot=['Total',...days.map(d=>[...m.values()].reduce((s,o)=>s+(o[d]||0),0)),[...m.values()].reduce((s,o)=>s+tot(o),0)];
+  return tbl(['Company',...days.map(d=>d?dshort(d):'No date'),'Total'],rows,foot);
+}
+function trackTable(t){
+  const inp=(d,f,lab)=>h('input',{type:'number',min:'0',step:'1',class:'count',style:'font-size:15px;width:76px','aria-label':lab+' '+d,value:(trk[d]&&trk[d][f]!=null)?trk[d][f]:'',
+    onchange:e=>{const v=e.target.value,o=Object.assign({pob:null,packs:null,night:null},trk[d]||{});o[f]=v===''?null:Math.max(0,Math.round(Number(v)));db.doc('tracker/'+d).set(o)}});
+  const num=(v,w)=>v==null?'-':(v>0?'+':'')+v;
+  const rows=t.days.map((d,i)=>d?[d,i]:null).filter(Boolean).map(([d,i])=>{
+    const k=trk[d]||{},p=t.rows[i][1],a=agg(meals().filter(s=>(s.date||'')===d)),w=waterOf(d);
+    return h('tr',{},h('th',{text:dshort(d)}),h('td',{text:p}),h('td',{},inp(d,'pob','Tracker POB')),h('td',{text:k.pob==null?'-':num(k.pob-p)}),
+      h('td',{text:a.d2}),h('td',{},inp(d,'night','Tracker night shift')),h('td',{text:k.night==null?'-':num(k.night-a.d2)}),
+      h('td',{text:w||'-'}),h('td',{},inp(d,'packs','Tracker packs')),h('td',{text:k.packs==null||!w?'-':(k.packs===w?'Match':'Differs')}));
+  });
+  return h('div',{},h('p',{class:'mute',text:'Type the figures from your water tracker. Differences show tracker minus meal sheets.'}),
+    h('div',{class:'tw'},h('table',{},h('thead',{},tr(['Date','Persons on sheets','Tracker POB','POB difference','Dinner 2 on sheets','Tracker night shift','Night difference','Water packs on sheets','Tracker packs','Packs'],'th')),h('tbody',{},...rows))));
+}
+function renderSum(){
+  const box=$('#sum');box.textContent='';
+  if(!meals().length)return;
+  const t=dayTable();
+  box.append(h('h2',{text:'Daily totals'}),tbl(['Date','Persons','Companies','Breakfast','Lunch','Dinner 1 (general)','Dinner 2 (night shift)','Operation water (packs)'],t.rows,t.foot),
+    h('h2',{text:'Persons per company'}),coTable(t.days),h('h2',{text:'Check against the Netcore water tracker'}),trackTable(t));
+}
+
+function rowEl(r){
+  const a=agg([r]);
+  const thumb=h('div',{class:'thumb'},h('img',{src:r.url,alt:'Scan: '+(r.fileName||'page'),loading:'lazy'}));
+  const title=r.kind==='meal'?'Meal sheet':r.kind==='water'?'Operation water':'Page not recognised';
+  const chip=r.status==='confirmed'?h('div',{class:'chip ok',text:'Confirmed'}):h('div',{class:'chip',text:'Read by Claude. Check against the scan.'});
+  const info=h('div',{class:'info'},h('b',{text:title}),h('span',{class:'mute',text:'  '+(r.fileName||'')}),chip);
+  if(r.kind==='meal'){
+    info.append(h('div',{class:'stats'},...[['Persons',a.persons],['Companies',a.cos.size],...COLS.map(([k,l])=>[l,a[k]])].map(([l,v])=>h('div',{},h('b',{text:v}),h('span',{text:l})))));
+    const det=h('details',{},h('summary',{text:'Check names and marks'}),
+      h('div',{class:'tw'},h('table',{},h('thead',{},tr(['Name','Company',...COLS.map(c=>c[1])],'th')),
+        h('tbody',{},...(r.rows||[]).map((x,i)=>h('tr',{},h('th',{text:x.name}),h('td',{text:x.company}),
+          ...COLS.map(([k])=>h('td',{},h('button',{type:'button',class:'mk'+(x[k]?'':' no'),text:x[k]?'✓':'–','aria-label':k+(x[k]?' signed':' not signed'),
+            onclick:()=>{const rs=r.rows.map(y=>Object.assign({},y));rs[i][k]=!rs[i][k];db.doc('sheets/'+r.id).update({rows:rs,status:'confirmed'})}})))))))));
+    det.open=opened.has(r.id);det.addEventListener('toggle',()=>{det.open?opened.add(r.id):opened.delete(r.id)});
+    info.append(det);
+  }
+  if(r.kind==='water')info.append(h('label',{class:'wp'},'Packs',h('input',{type:'number',min:'0',step:'1',class:'count',value:r.packs==null?'':r.packs,'aria-label':'Operation water packs',
+    onchange:e=>{const v=e.target.value;db.doc('sheets/'+r.id).update({packs:v===''?null:Math.max(0,Math.round(Number(v))),status:'confirmed'})}})));
+  if(r.note)info.append(h('p',{class:'note',text:r.note}));
+  const acts=h('div',{class:'acts'});
+  if(r.status!=='confirmed')acts.append(h('button',{type:'button',text:'Confirm',onclick:()=>db.doc('sheets/'+r.id).update({status:'confirmed'})}));
+  acts.append(h('a',{href:r.url,target:'_blank',rel:'noopener',text:'Open scan'}));
+  if(pending===r.id)acts.append(h('button',{type:'button',class:'danger',text:'Delete scan and counts',onclick:async()=>{pending=null;try{if(r.assetId)await assets.delete(r.assetId)}catch(e){}try{await db.doc('sheets/'+r.id).delete();refreshUsage()}catch(e){setStatus('Could not delete: '+(e.message||e.code),true)}}}),h('button',{type:'button',text:'Keep',onclick:()=>{pending=null;render()}}));
+  else acts.append(h('button',{type:'button',text:'Delete',onclick:()=>{pending=r.id;render()}}));
+  info.append(acts);
+  return h('div',{class:'row'},thumb,info);
+}
+
+function render(){
+  const t=meals().length?dayTable():null;
+  const secs=t?t.all.b+t.all.l+t.all.d:0;
+  const open=docs.filter(r=>r.status!=='confirmed').length;
+  $('#grand').textContent=secs.toLocaleString();
+  $('#grandLabel').textContent='general meals signed (Breakfast, Lunch, Dinner 1) across '+plural(docs.length,'page','pages');
+  $('#checkNote').textContent=docs.length?(t?plural(t.all.persons,'person-day','person-days')+' in total. Night shift dinners (Dinner 2): '+t.all.d2+'. ':'')+(open?plural(open,'page still needs','pages still need')+' checking against the scan.':'Every page has been confirmed.'):'';
+  renderSum();
+  const list=$('#list');list.textContent='';
+  if(!docs.length){list.append(h('div',{class:'empty',text:'No pages yet. Drop a PDF or photos above to add the first sheets.'}));return}
+  const g=new Map();
+  docs.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||'')||(x.createdAt||0)-(y.createdAt||0)).forEach(r=>{const k=r.date||'';if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
+  g.forEach((rs,d)=>{
+    const a=agg(rs.filter(r=>r.kind==='meal'));
+    list.append(h('div',{class:'day'},h('div',{text:d?dlong(d):'No date read'}),h('span',{text:plural(a.persons,'person','persons')+' from '+plural(a.cos.size,'company','companies')})));
+    rs.forEach(r=>list.append(rowEl(r)));
+  });
+}
+
+async function save(name,rows){
+  if(!dl){setStatus('Downloads are not available in this view.',true);return}
+  const q=v=>{let s=String(v==null?'':v);if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  try{await dl.save({filename:name,data:rows.map(r=>r.map(q).join(',')).join('\n')})}catch(e){if(e&&e.code!=='declined')setStatus('Could not export: '+(e.message||e.code),true)}
+}
+$('#csv').addEventListener('click',()=>{
+  if(!meals().length){setStatus('Add a meal sheet first.',true);return}
+  const t=dayTable();
+  save('meal-sheet-summary.csv',[['Date','Persons','Companies','Breakfast','Lunch','Dinner','Dinner 2','Operation water packs']].concat(t.days.map((d,i)=>[d].concat(t.rows[i].slice(1)))).concat([t.foot]));
+});
+$('#csv2').addEventListener('click',()=>{
+  if(!meals().length){setStatus('Add a meal sheet first.',true);return}
+  const out=[['Date','Source','Company','Name','Breakfast','Lunch','Dinner','Dinner 2']];
+  meals().slice().sort((x,y)=>(x.date||'').localeCompare(y.date||'')||(x.createdAt||0)-(y.createdAt||0)).forEach(s=>(s.rows||[]).forEach(r=>{
+    if(COLS.some(([k])=>r[k]))out.push([s.date,s.fileName,r.company,r.name].concat(COLS.map(([k])=>r[k]?'Yes':'')));
+  }));
+  save('meal-sheet-names.csv',out);
+});
+
+async function refreshUsage(){
+  try{const r=await assets.list(),u=r.usage;$('#usage').textContent='Saved scans: '+plural(u.files,'file','files')+', '+(u.bytes/1048576).toFixed(1)+' MB of '+Math.round(u.maxBytes/1048576)+' MB used.'}catch(e){}
+}
+
+render();
+let code='';try{code=localStorage.getItem('mscCode')||''}catch(e){}
+const call=async(m,u,b)=>{
+  const r=await fetch(u,{method:m,headers:{'content-type':'application/json','x-access-code':code},body:b===undefined?undefined:JSON.stringify(b)});
+  if(r.status===401){gate(true);throw new Error('Access code needed')}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Error '+r.status));return j;
+};
+let last='';
+async function refresh(){
+  const st=await call('GET','/api/state'),sig=JSON.stringify(st);if(sig===last)return;last=sig;
+  docs=st.sheets.map(x=>Object.assign({},x,{url:'/img/'+x.id+'?k='+encodeURIComponent(code)}));trk=st.tracker||{};render();
+}
+function gate(show){$('#gate').hidden=!show;if(show)$('#drop').classList.add('off');else setReady()}
+db={doc:p=>({update:o=>call('PATCH','/api/'+p,o).then(refresh),set:o=>call('PUT','/api/'+p,o).then(refresh),delete:()=>call('DELETE','/api/'+p).then(refresh)})};
+assets={delete:async()=>{},list:async()=>{throw new Error('n/a')}};
+dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;document.body.append(a);a.click();a.remove()}};
+sample=true;lim={images:{maxInputBytes:3.5e6}};
+$('#gateForm').addEventListener('submit',async e=>{
+  e.preventDefault();code=$('#gateCode').value.trim();
+  try{await call('GET','/api/check');try{localStorage.setItem('mscCode',code)}catch(x){}$('#gateErr').textContent='';gate(false);await refresh()}
+  catch(x){$('#gateErr').textContent='That code did not work. Check it and try again.'}
+});
+(async()=>{
+  if(!code){gate(true);return}
+  try{await refresh();gate(false)}catch(e){gate(true)}
+  setInterval(()=>{if($('#gate').hidden)refresh().catch(()=>{})},6000);
+})();
+})();
+</script>
+</body>
+</html>
