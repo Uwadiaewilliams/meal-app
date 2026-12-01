@@ -1,0 +1,8 @@
+{
+  "name": "meal-sheet-counter",
+  "version": "1.0.0",
+  "description": "Upload meal sheet scans, count signed sections, persons and companies. No dependencies.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
