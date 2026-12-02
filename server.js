@@ -6,17 +6,16 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
-const API_KEY = process.env.ANTHROPIC_API_KEY || '';
+const API_KEY = process.env.GEMINI_API_KEY || '';
 const ACCESS_CODE = process.env.ACCESS_CODE || '';
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-const API_BASE = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const IMAGES = path.join(DATA, 'images');
 const DB_FILE = path.join(DATA, 'db.json');
 const PUBLIC = path.join(__dirname, 'public');
 
 if (!ACCESS_CODE) { console.error('Set ACCESS_CODE (the shared code your team types to open the app).'); process.exit(1); }
-if (!API_KEY) console.warn('Warning: ANTHROPIC_API_KEY is not set. Uploads will be saved but not read.');
+if (!API_KEY) console.warn('Warning: GEMINI_API_KEY is not set. Uploads will be saved but not read.');
 fs.mkdirSync(IMAGES, { recursive: true });
 
 // ---------- tiny JSON database ----------
@@ -28,7 +27,7 @@ function persist() {
   fs.renameSync(tmp, DB_FILE);
 }
 
-// ---------- reading a page with Claude ----------
+// ---------- reading a page with Gemini ----------
 const PROMPT = `You are reading one page of a photographed or scanned meal sign-in sheet, or an "Operation Water" sheet.
 Reply with JSON only, no markdown, in exactly this shape:
 {"kind": "meal" | "water" | "other", "date": "YYYY-MM-DD", "rows": [{"name": "", "company": "", "b": true, "l": true, "d": true, "d2": false}], "packs": <number or null>, "note": "<one short sentence about anything uncertain>"}
@@ -37,21 +36,30 @@ For kind "water": the page is headed Operation Water. Set packs to the number wr
 For any other page use kind "other" and leave rows empty.`;
 
 async function readPage(b64) {
-  if (!API_KEY) return { kind: 'other', note: 'Automatic reading is switched off: the server has no ANTHROPIC_API_KEY.' };
+  if (!API_KEY) return { kind: 'other', note: 'Automatic reading is switched off: the server has no GEMINI_API_KEY.' };
   try {
-    const r = await fetch(API_BASE + '/v1/messages', {
+    const endpoint = ['https://', 'generativelanguage.googleapis.com', '/v1beta/models/', MODEL, ':generateContent?key=', API_KEY].join('');
+    const r = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': API_KEY, 'anthropic-version': '2023-06-01' },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: MODEL, max_tokens: 8000,
-        messages: [{ role: 'user', content: [
-          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
-          { type: 'text', text: PROMPT }] }]
+        contents: [{
+          parts: [
+            { inline_data: { mime_type: 'image/jpeg', data: b64 } },
+            { text: PROMPT }
+          ]
+        }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json'
+        }
       })
     });
     const j = await r.json();
     if (!r.ok) return { kind: 'other', note: 'Reading failed: ' + ((j.error && j.error.message) || r.status) };
-    const text = (j.content || []).map(c => c.text || '').join('').replace(/```json|```/g, '').trim();
+    const firstCandidate = Array.isArray(j.candidates) ? j.candidates.at(0) : null;
+    const parts = (firstCandidate && firstCandidate.content && firstCandidate.content.parts) || [];
+    const text = parts.map(p => p.text || '').join('').replace(/```json|```/g, '').trim();
     return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
   } catch (e) {
     return { kind: 'other', note: 'Reading failed. Delete this page and upload it again.' };
